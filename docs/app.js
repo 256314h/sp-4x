@@ -475,6 +475,7 @@
         else { Gym.syncHud(); }
       }
       renderPrice();
+    try { syncActions(); } catch (e) {}
       renderSegInfo();
       U.dirty = true; draw();
     },
@@ -526,6 +527,14 @@
   }
 
   function draw() {
+    // 强制用当前段的当前周期数据（防选段后还画上一段）
+    try {
+      if (R.seg && R.seg.bars && R.seg.bars[R.bar] && R.seg.bars[R.bar] !== R.data) {
+        R.data = R.seg.bars[R.bar];
+        R.sym = R.seg.symbol;
+        U.sym = R.seg.symbol;
+      }
+    } catch (e) {}
     if (!U.dirty) return;
     U.dirty = false;
     var W = U.chartW || cv.clientWidth, H = U.chartH || cv.clientHeight;
@@ -1661,6 +1670,15 @@
   }
 
   /* ===================== 主循环 ===================== */
+  function syncActions() {
+    var st = E.state();
+    var has = st.positions && st.positions.length > 0;
+    var b = $('#buy'), sl = $('#sell'), cp = $('#closePos');
+    if (b) b.style.display = has ? 'none' : '';
+    if (sl) sl.style.display = has ? 'none' : '';
+    if (cp) cp.style.display = has ? 'block' : 'none';
+  }
+
   function refresh(force) {
     var replay = R.active();
     if (NATIVE && !replay) Market.pull();
@@ -1837,6 +1855,24 @@
       R.advance();
       try { updateNextBar(); refresh(false); } catch (e) {}
     }, true);
+    var _cp = $('#closePos');
+    if (_cp) _cp.onclick = function () {
+      var st = E.state();
+      if (!st.positions.length) { toast('没有持仓'); return; }
+      var before = E.snapshot().equity;
+      var sym0 = st.positions[0].symbol;
+      E.close({ symbol: sym0 });
+      var pnl = Math.round((E.snapshot().equity - before) * 100) / 100;
+      var rb = $('#resultBar');
+      if (rb) {
+        rb.textContent = (pnl >= 0 ? '这单 +' : '这单 ') + fmt(pnl) + ' U' + (pnl >= 0 ? ' ✓' : ' ✗');
+        rb.className = 'resultbar show ' + (pnl >= 0 ? 'up' : 'down');
+        setTimeout(function () { rb.className = 'resultbar'; }, 3000);
+      }
+      refresh(true);
+    };
+    var _ns = $('#btnNewSeg');
+    if (_ns) _ns.onclick = function () { R.open(); };
     var _nb = $('#nextBar');
     if (_nb) _nb.onclick = function () {
       if (!R.on) return;

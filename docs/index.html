@@ -7,7 +7,7 @@
 <title>合约训练台</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="simple">
+<body class="ultra">
 <div id="app">
   <!-- ========== 顶栏 ========== -->
   
@@ -16,6 +16,7 @@
     <div class="hd-top">
       <div class="brand"><span class="dot"></span>SIM<span class="g">·</span>PERP</div>
       <div class="hd-right">
+        <span class="pill" id="btnNewSeg" style="color:var(--gold)">换一段</span>
         <span class="pill code" id="codePill">#----</span>
         <span class="pill" id="src">连接中</span>
         <span class="icon-btn" id="btnNote" title="记一条逻辑">
@@ -99,9 +100,11 @@
       <button class="gymsettle" id="gymSettle2" type="button">结算</button>
     </div>
     <div class="acts">
-      <button class="buy" id="buy">买入 / 做多</button>
-      <button class="sell" id="sell">卖出 / 做空</button>
+      <button class="buy" id="buy">做多 ▲</button>
+      <button class="sell" id="sell">做空 ▼</button>
+      <button class="closeone" id="closePos" style="display:none">平仓</button>
     </div>
+    <div class="resultbar" id="resultBar"></div>
 
     <button id="nextBar" class="nextbar" type="button">下一根 ▶</button>
   </div>
@@ -127,7 +130,7 @@
 <script src="engine.js"></script>
 <script src="app.js"></script>
 
-<div id="gymList" class="glist">
+<div id="gymList" class="glist hidden">
   <div class="glist-h"><b>训练馆</b><span id="glistSub">选一段行情开始</span></div>
   <div class="glist-body" id="glistBody"></div>
 </div>
