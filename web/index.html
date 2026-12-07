@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080b10">
+<title>合约训练台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="simple">
+<div id="app">
+  <!-- ========== 顶栏 ========== -->
+  
+
+<div class="hd">
+    <div class="hd-top">
+      <div class="brand"><span class="dot"></span>SIM<span class="g">·</span>PERP</div>
+      <div class="hd-right">
+        <span class="pill code" id="codePill">#----</span>
+        <span class="pill" id="src">连接中</span>
+        <span class="icon-btn" id="btnNote" title="记一条逻辑">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </span>
+        <span class="icon-btn" id="btnMore" title="更多">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+        </span>
+      </div>
+    </div>
+    <div class="segline" id="segInfo">正在加载行情…</div>
+    <div class="syms" id="syms"></div>
+    <div class="pxrow">
+      <div class="pxbig mono" id="px">--</div>
+      <div class="pxchg" id="chg">--</div>
+      <div class="pxmeta">
+        <b class="mono" id="equity">--</b>
+        <span id="eqsub">权益 · 可用 --</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 图表 ========== -->
+  <div class="chart-wrap">
+    <canvas id="chart"></canvas>
+    <div class="chart-tip" id="tip"></div>
+    <div class="tfbar" id="tf"></div>
+  </div>
+
+  <div class="gymhud hidden" id="gymHud">
+    <span class="g-left">剩 <b id="gymLeft">50</b> 根</span>
+    <span class="g-mid"><b id="gymPnl">+0.00</b> U</span>
+    <button class="g-right" id="gymNext" type="button">下一根 ▶</button>
+    <button class="g-settle" id="gymSettle" type="button">结算</button>
+  </div>
+
+  <!-- ========== 回放控制条 ========== -->
+  <div class="rbar hidden" id="rbar">
+    <span class="rp-btn" id="rpPlay">▶</span>
+    <span class="rp-sp" id="rpSpeed">1x</span>
+    <div class="rprog"><i id="rpProg"></i></div>
+    <span class="rp-pos" id="rpPos">0/0</span>
+    <span class="rp-btn" id="rpNew">换一段</span>
+    <span class="rp-btn off" id="rpExit">退出</span>
+  </div>
+
+  <div class="gymbar hidden" id="gymBar"><span>闯关进行中 · 每根可操作一次 · 开仓必须带止损</span></div>
+
+  <!-- ========== 下单 ========== -->
+  <div class="order">
+    <div class="seg">
+      <button id="mIso" class="on">逐仓</button>
+      <button id="mCross">全仓</button>
+      <button id="tMkt" class="on gold">市价</button>
+      <button id="tLmt">限价</button>
+    </div>
+    <div class="levrow">
+      <span class="lb">杠杆</span>
+      <input type="range" id="lev" min="1" max="125" value="10" step="1">
+      <span class="val mono" id="levV">10x</span>
+    </div>
+    <div class="levchips" id="levChips">
+      <span data-l="1">1x</span><span data-l="5">5x</span><span data-l="10" class="on">10x</span>
+      <span data-l="20">20x</span><span data-l="50">50x</span><span data-l="100">100x</span>
+    </div>
+    <div class="pcts" id="pcts">
+      <span data-p="0.1">10%</span><span data-p="0.25" class="on">25%</span>
+      <span data-p="0.5">50%</span><span data-p="1">100%</span>
+    </div>
+    <div class="qty">
+      <input id="qty" type="text" inputmode="decimal" placeholder="数量（币）">
+      <input id="limPx" type="text" inputmode="decimal" placeholder="限价" class="hidden" style="max-width:104px">
+      <div class="nom" id="nom">可用 --</div>
+    </div>
+    <div class="cbar hidden" id="cbar">
+      <span id="cbarText">确认下单？</span>
+      <b id="cbarOk">确认</b><i id="cbarNo">取消</i>
+    </div>
+    <div class="gymrow hidden" id="gymRow">
+      <button class="gymnext" id="gymNext2" type="button">下一根 ▶</button>
+      <button class="gymsettle" id="gymSettle2" type="button">结算</button>
+    </div>
+    <div class="acts">
+      <button class="buy" id="buy">买入 / 做多</button>
+      <button class="sell" id="sell">卖出 / 做空</button>
+    </div>
+
+    <button id="nextBar" class="nextbar" type="button">下一根 ▶</button>
+  </div>
+
+  <!-- ========== 面板 ========== -->
+  <div class="tabs" id="tabs">
+    <div data-t="pos" class="on">我的交易<i id="cPos" class="zero">0</i></div>
+    <div data-t="rev">这段做得怎么样</div>
+  </div>
+  </div>
+  <div class="panel" id="panel"></div>
+</div>
+
+<!-- 备注 / 更多 弹层 -->
+<div id="resultPage" class="rpage hidden"></div>
+
+<div id="modal">
+  <div class="sheet" id="sheet"></div>
+</div>
+<div id="toast"></div>
+
+<script src="segments_index.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+
+<div id="gymList" class="glist">
+  <div class="glist-h"><b>训练馆</b><span id="glistSub">选一段行情开始</span></div>
+  <div class="glist-body" id="glistBody"></div>
+</div>
+</body>
+</html>
