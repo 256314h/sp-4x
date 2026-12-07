@@ -476,6 +476,7 @@
       }
       renderPrice();
     try { syncActions(); } catch (e) {}
+    try { renderTfRow(); } catch (e) {}
       renderSegInfo();
       U.dirty = true; draw();
     },
@@ -913,10 +914,9 @@
     } catch (e1) {}
     var snap = E.snapshot();
 
-    $('#cPos').textContent = snap.positions.length;
-    $('#cPos').className = snap.positions.length ? '' : 'zero';
-    $('#cOrd').textContent = snap.orders.length;
-    $('#cOrd').className = snap.orders.length ? '' : 'zero';
+    var _cp = $('#cPos'), _co = $('#cOrd');
+    if (_cp) { _cp.textContent = snap.positions.length; _cp.className = snap.positions.length ? '' : 'zero'; }
+    if (_co) { _co.textContent = snap.orders.length; _co.className = snap.orders.length ? '' : 'zero'; }
 
     if (U.tab === 'pos') {
       var sig = posSig(snap);
@@ -1212,6 +1212,22 @@
     if (!R.on || !R.data) { el.textContent = '下一根 ▶'; return; }
     var left = Math.max(0, R.data.length - R.idx);
     el.textContent = '下一根 ▶（剩 ' + left + ' 根）';
+  }
+
+  function renderTfRow() {
+    var el = $('#tfRow');
+    if (!el) return;
+    var cur = R.bar || U.tf;
+    el.innerHTML = TFS.map(function (t) {
+      return '<span data-tf="' + t[0] + '" class="' + (t[0] === cur ? 'on' : '') + '">' + t[1] + '</span>';
+    }).join('');
+    Array.prototype.forEach.call(el.querySelectorAll('span'), function (sp) {
+      sp.onclick = function () {
+        var tf = sp.dataset.tf;
+        if (R.on) { R.switchBar(tf); } else { U.tf = tf; }
+        renderTfRow(); renderSegInfo();
+      };
+    });
   }
 
   function renderSegInfo() {
@@ -1829,6 +1845,7 @@
     cv.addEventListener('mouseleave', function () { U.cursor = null; U.dirty = true; draw(); });
 
     window.addEventListener('resize', function () { fit(); draw(); });
+    try { renderTfRow(); } catch (e) {}
   }
 
   /* ===================== 启动 ===================== */
