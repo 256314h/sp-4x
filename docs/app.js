@@ -1217,12 +1217,14 @@
   function renderSegInfo() {
     var el = $('#segInfo');
     if (!el) return;
-    if (!R.seg) { el.textContent = R.loading ? '正在加载行情…' : '点「换一段」开始'; return; }
-    var d = new Date(R.seg.start);
-    var sym = (R.seg.symbol || '').replace('USDT', '');
+    var sym = (R.sym || (R.seg && R.seg.symbol) || U.sym || '').replace('USDT', '') || '--';
+    var seg = R.seg || {};
+    var t0 = seg.start || (R.data && R.data.length ? R.data[0][0] : Date.now());
+    var d = new Date(t0);
     var tfName = { '1m': '1分钟', '5m': '5分钟', '15m': '15分钟', '1H': '1小时', '4H': '4小时', '1D': '日' }[R.bar] || R.bar;
-    el.innerHTML = '你在练：<b>' + sym + ' 永续</b> · 从 <b>' + d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日</b> 起的 30 天 · <b>' + tfName + 'K线</b>';
+    el.textContent = '你在练：' + sym + ' 永续 · 从 ' + d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 起的 30 天 · ' + tfName + 'K线';
   }
+
 
   function renderCode() {
     var el = $('#codePill');

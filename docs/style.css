@@ -372,3 +372,5 @@ body.ultra .order .pcts { display: none !important; }
 /* 极简：顶栏保留换一段 */
 body.ultra .hd-right { display: flex !important; }
 body.ultra .hd-right .pill:not(#btnNewSeg) { display: none !important; }
+
+body.ultra .gymhud, body.ultra #gymHud { display: none !important; }
