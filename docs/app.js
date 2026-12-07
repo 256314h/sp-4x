@@ -476,6 +476,7 @@
       }
       renderPrice();
     try { syncActions(); } catch (e) {}
+    try { renderStat(); } catch (e) {}
     try { renderTfRow(); } catch (e) {}
       renderSegInfo();
       U.dirty = true; draw();
@@ -842,6 +843,7 @@
   }
 
   function doOrder(side) {
+    window.__lastResult = null;
     // 极简模式：固定 市价 / 逐仓 / 10x / 25% 仓位，不让用户选
     if (document.body.classList && document.body.classList.contains('simple')) {
       U.mode = 'isolated'; U.type = 'market'; U.lev = 10;
@@ -1688,6 +1690,29 @@
   }
 
   /* ===================== 主循环 ===================== */
+  function renderStat() {
+    var el = $('#statBar');
+    if (!el) return;
+    var snap = E.snapshot();
+    if (snap.positions && snap.positions.length) {
+      var p = snap.positions[0];
+      var upl = (p.upl || 0);
+      var pct = (upl / Math.max(p.margin || 1, 1) * 100);
+      el.className = 'statbar';
+      el.innerHTML = '开仓 <b>' + fmtPx(p.entry) + '</b> · 浮盈 <b class="' + (upl >= 0 ? 'up' : 'down') + '">' +
+        (upl >= 0 ? '+' : '') + fmt(upl) + ' (' + (upl >= 0 ? '+' : '') + pct.toFixed(2) + '%)</b> · 强平 <b>' + fmtPx(p.liq || 0) + '</b>';
+      return;
+    }
+    if (window.__lastResult) {
+      var r = window.__lastResult;
+      el.className = 'statbar res ' + (r.pnl >= 0 ? 'up' : 'down');
+      el.textContent = '这单 ' + (r.pnl >= 0 ? '+' : '') + fmt(r.pnl) + ' U' + (r.pnl >= 0 ? ' ✓' : ' ✗');
+      return;
+    }
+    el.className = 'statbar';
+    el.textContent = '空仓 · 点「做多」或「做空」开始';
+  }
+
   function syncActions() {
     var st = E.state();
     var has = st.positions && st.positions.length > 0;
@@ -1882,6 +1907,7 @@
       var sym0 = st.positions[0].symbol;
       E.close({ symbol: sym0 });
       var pnl = Math.round((E.snapshot().equity - before) * 100) / 100;
+      window.__lastResult = { pnl: pnl, ts: Date.now() };
       var rb = $('#resultBar');
       if (rb) {
         rb.textContent = (pnl >= 0 ? '这单 +' : '这单 ') + fmt(pnl) + ' U' + (pnl >= 0 ? ' ✓' : ' ✗');
