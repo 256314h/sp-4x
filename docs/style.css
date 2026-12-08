@@ -415,3 +415,13 @@ body.ultra .statbar.res.up { color: #26a69a; background: rgba(38,166,154,.12); b
 body.ultra .statbar.res.down { color: #ef5350; background: rgba(239,83,80,.12); border-color: rgba(239,83,80,.4); }
 /* 平仓：黄底，与做多/做空同高 */
 body.ultra .acts .closeone { background: linear-gradient(180deg,#ffd75e,#e6a800); color: #1a1200; border: 0; font-weight: 800; }
+
+/* 治「开仓后K线被压扁」：K线改为弹性填充剩余高度 */
+body.ultra #app { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; padding-bottom: 78px; }
+body.ultra .chart-wrap { flex: 1 1 auto; min-height: 200px; height: auto !important; }
+body.ultra .hd { flex: 0 0 auto; }
+body.ultra .statbar { flex: 0 0 auto; }
+body.ultra .order { flex: 0 0 auto; }
+body.ultra .acts { flex: 0 0 auto; }
+/* 状态条与平仓按钮高度固定，不抢 K 线 */
+body.ultra .acts button, body.ultra .acts .closeone { height: 56px !important; }

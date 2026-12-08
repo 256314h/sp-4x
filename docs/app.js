@@ -338,7 +338,9 @@
       R.syncCtx();
       R.render();
       if (typeof R.start === 'function') R.start();
-      refresh(true);
+      try { R.render(); draw(); } catch (e) {}
+    try { syncActions(); renderStat(); } catch (e) {}
+    refresh(true);
     },
 
   syncCtx: function () {
@@ -555,7 +557,7 @@
     var snap = E.snapshot();
     var pos = snap.positions.filter(function (p) { return p.symbol === U.sym; })[0];
     var extra = [Market.price(U.sym)];
-    if (pos) extra.push(pos.entry, pos.liq);
+    if (pos) extra.push(pos.entry);   // 强平线不参与 Y 轴范围（否则 K 线被压扁）
     snap.orders.filter(function (o) { return o.symbol === U.sym; }).forEach(function (o) { extra.push(o.price); });
     extra.forEach(function (v) { if (v > 0 && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
 
@@ -813,7 +815,9 @@
       toast(r.pending ? '已挂单' : (r.mode === 'close_only' ? '已平仓' : (body.side > 0 ? '开多成功' : '开空成功')));
       $('#qty').value = '';
       hideConfirm();
-      refresh(true);
+      try { R.render(); draw(); } catch (e) {}
+    try { syncActions(); renderStat(); } catch (e) {}
+    refresh(true);
     } else {
       buzz([8, 40, 8]);
       toast(r.error || '下单失败');
@@ -1275,6 +1279,10 @@
     store: { rank: 'T1', streak: 0, sessions: [], best: {} },
 
     load: function () {
+      // [no-server: clear code] 纯前端（没有后台地址）时不显示任何编号
+      try {
+        if (!this.server) { this.code = ''; localStorage.removeItem('sim.code'); }
+      } catch (e) {}
       try {
         var raw = localStorage.getItem('sim.gym');
         if (raw) { var o = JSON.parse(raw); if (o && o.sessions) this.store = o; }
@@ -1914,7 +1922,9 @@
         rb.className = 'resultbar show ' + (pnl >= 0 ? 'up' : 'down');
         setTimeout(function () { rb.className = 'resultbar'; }, 3000);
       }
-      refresh(true);
+      try { R.render(); draw(); } catch (e) {}
+    try { syncActions(); renderStat(); } catch (e) {}
+    refresh(true);
     };
     var _ns = $('#btnNewSeg');
     if (_ns) _ns.onclick = function () { R.open(); };
@@ -1947,6 +1957,8 @@
     renderSyms();
     loadK();
     updateNom();
+    try { R.render(); draw(); } catch (e) {}
+    try { syncActions(); renderStat(); } catch (e) {}
     refresh(true);
     setInterval(function () { refresh(false); }, 1000);
     setInterval(function () { renderSyms(); }, 5000);
