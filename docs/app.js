@@ -1183,6 +1183,55 @@
     }
   };
 
+  function buildTextReport() {
+    var st = E.state();
+    var rounds = (st.rounds || []).slice();
+    var seg = R.seg || {};
+    var d = new Date(seg.start || Date.now());
+    var sym = (seg.symbol || R.sym || '').replace('USDT', '');
+    var tfN = { '1m': '1分钟', '5m': '5分钟', '15m': '15分钟', '1H': '1小时', '4H': '4小时', '1D': '日' }[R.bar] || R.bar;
+    var L = [];
+    L.push('=== 练习记录 · ' + sym + ' · ' + d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' 起 30 天 · ' + tfN + ' ===');
+    if (!rounds.length) { L.push('（这一段还没有完成任何一笔）'); return L.join('\n'); }
+    var win = 0, sum = 0;
+    rounds.forEach(function (r, i) {
+      var ci = r.ctxIn || {}, co = r.ctxOut || {};
+      var t1 = new Date((r.openedAt || 0) * 1000), t2 = new Date((r.closedAt || 0) * 1000);
+      function hm(t) { return ('0' + (t.getMonth() + 1)).slice(-2) + '/' + ('0' + t.getDate()).slice(-2) + ' ' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2); }
+      var side = r.side > 0 ? '做多' : '做空';
+      sum += (r.pnl || 0); if ((r.pnl || 0) > 0) win++;
+      L.push('');
+      L.push((i + 1) + '. ' + hm(t1) + ' ' + side + ' ' + (r.leverage || '?') + 'x @' + fmtPx(r.entry || 0));
+      var enterBits = [];
+      if (ci.pct != null) enterBits.push('区间 ' + Math.round(ci.pct) + '%');
+      if (ci.dHi != null) enterBits.push('距高 ' + ci.dHi.toFixed(1) + '%');
+      if (ci.ma20 != null) enterBits.push('MA20 ' + (ci.ma20 > 0 ? '+' : '') + ci.ma20.toFixed(2) + '%');
+      enterBits.push(ci.vol ? '放量' : '缩量');
+      if (ci.pin) enterBits.push('插针');
+      L.push('   进场：' + enterBits.join(' ｜ '));
+      if (co.pct != null) L.push('   出场：' + hm(t2) + ' @' + fmtPx(r.exit || 0) + ' ｜ 区间 ' + Math.round(co.pct) + '%');
+      L.push('   结果：' + ((r.pnl || 0) >= 0 ? '+' : '') + (r.pnl || 0).toFixed(2) + ' U' + (r.holdSec ? ' ｜ 持 ' + Math.round(r.holdSec / 60) + ' 分' : ''));
+    });
+    L.push('');
+    L.push('--- 合计 ' + rounds.length + ' 笔 · ' + win + ' 胜 ' + (rounds.length - win) + ' 负 · 净 ' + (sum >= 0 ? '+' : '') + sum.toFixed(2) + ' U ---');
+    return L.join('\n');
+  }
+
+  function copyText(txt) {
+    try {
+      if (typeof NATIVE !== 'undefined' && NATIVE && Native.copyText) { Native.copyText(txt); return true; }
+    } catch (e) {}
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) return true;
+    } catch (e2) {}
+    return false;
+  }
+
   function exportName() {
     var seg = R.seg ? ('s' + R.seg.id) : 'real';
     var d = new Date(R.seg ? R.seg.start : Date.now());
@@ -1916,6 +1965,11 @@
       E.close({ symbol: sym0 });
       var pnl = Math.round((E.snapshot().equity - before) * 100) / 100;
       window.__lastResult = { pnl: pnl, ts: Date.now() };
+      // 平仓即生成记录并复制到剪贴板（直接微信粘贴发给他）
+      try {
+        var _txt = buildTextReport();
+        if (copyText(_txt)) toast('这一单已记下，已复制到剪贴板，发给他就行');
+      } catch (e9) {}
       var rb = $('#resultBar');
       if (rb) {
         rb.textContent = (pnl >= 0 ? '这单 +' : '这单 ') + fmt(pnl) + ' U' + (pnl >= 0 ? ' ✓' : ' ✗');
