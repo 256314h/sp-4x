@@ -26,7 +26,7 @@
     }
   } catch (e) {}
 
-  var TFS = [['1m', '1分'], ['5m', '5分'], ['15m', '15分'], ['1H', '1时'], ['4H', '4时'], ['1D', '日']];
+  var TFS = [['1m', '1分'], ['5m', '5分'], ['15m', '15分'], ['30m', '30分'], ['60m', '60分'], ['120m', '120分'], ['1D', '日'], ['1W', '周'], ['1M', '月']];
 
   function fmt(n, d) {
     if (n === null || n === undefined || isNaN(n)) return '--';
@@ -308,10 +308,11 @@
     // 离线包模式：直接从内存取该周期数据
     applyBar: function (bar, reset) {
       if (!R.packMode) { R.loadBar(bar, reset); return; }
-      var d = (R.seg && R.seg.bars && R.seg.bars[bar]) || [];
-      if (d.length < 20) {
-        bar = '15m';
-        d = (R.seg && R.seg.bars && R.seg.bars['15m']) || [];
+      var d = dataForBar(R.seg, bar);
+      if (d.length < 5) {
+        if (bar === '1M') { try { toast('这段只有 30 天，月K不足，已切到日线'); } catch (e) {} bar = '1D'; d = dataForBar(R.seg, '1D'); }
+        else if (bar === '1W') { try { toast('月K/周K需要更长行情，已切到日线'); } catch (e) {} bar = '1D'; d = dataForBar(R.seg, '1D'); }
+        else { bar = '15m'; d = dataForBar(R.seg, '15m'); }
       }
       if (d.length < 20) { toast('这段没有数据'); return; }
       R.bar = bar;
@@ -530,6 +531,48 @@
     U.chartW = w; U.chartH = h; U.dirty = true;
   }
 
+  // 把 base 每 k 根合成一根（用于 30分/120分/周/月）
+  function kdjCalc(data, n, m1, m2) {
+    n = n || 9; m1 = m1 || 3; m2 = m2 || 3;
+    var K = [], D = [], J = [], k = 50, d = 50;
+    for (var i = 0; i < data.length; i++) {
+      var st = Math.max(0, i - n + 1), hh = -Infinity, ll = Infinity;
+      for (var j = st; j <= i; j++) { hh = Math.max(hh, data[j][2]); ll = Math.min(ll, data[j][3]); }
+      var rsv = (hh === ll) ? 50 : (data[i][4] - ll) / (hh - ll) * 100;
+      k = ((m1 - 1) * k + rsv) / m1;
+      d = ((m2 - 1) * d + k) / m2;
+      K.push(k); D.push(d); J.push(3 * k - 2 * d);
+    }
+    return { K: K, D: D, J: J };
+  }
+
+  function synthBars(base, k) {
+    if (!base || !base.length) return [];
+    var out = [];
+    for (var i = 0; i + k <= base.length; i += k) {
+      var hi = -Infinity, lo = Infinity, vol = 0;
+      for (var j = i; j < i + k; j++) {
+        hi = Math.max(hi, base[j][2]);
+        lo = Math.min(lo, base[j][3]);
+        vol += base[j][5];
+      }
+      out.push([base[i][0], base[i][1], hi, lo, base[i + k - 1][4], vol]);
+    }
+    return out;
+  }
+
+  function dataForBar(seg, bar) {
+    if (!seg || !seg.bars) return [];
+    var d = seg.bars[bar];
+    if (d && d.length) return d;
+    if (bar === '30m' && seg.bars['15m']) return synthBars(seg.bars['15m'], 2);
+    if (bar === '120m' && seg.bars['1H']) return synthBars(seg.bars['1H'], 2);
+    if (bar === '60m' && seg.bars['1H']) return seg.bars['1H'];
+    if (bar === '1W' && seg.bars['1D']) return synthBars(seg.bars['1D'], 5);
+    if (bar === '1M' && seg.bars['1D']) return synthBars(seg.bars['1D'], 30);
+    return [];
+  }
+
   function draw() {
     // 强制用当前段的当前周期数据（防选段后还画上一段）
     try {
@@ -548,8 +591,9 @@
     if (!data.length) { ctx.fillStyle = '#5a6676'; ctx.font = '12px sans-serif'; ctx.fillText('加载行情…', 12, H / 2); return; }
 
     var padR = 56, padL = 8, padT = 8, padB = 16;
-    var volH = Math.max(18, H * 0.12);
-    var w = W - padL - padR, h = H - padT - padB - volH - 6;
+    var volH = Math.max(16, H * 0.11);
+    var kdjH = Math.max(54, H * 0.24);
+    var w = W - padL - padR, h = H - padT - padB - volH - kdjH - 14;
     var show = data.slice(-Math.min(data.length, Math.max(30, Math.floor(w / 4.2))));
     var lo = Infinity, hi = -Infinity, vmax = 0;
     show.forEach(function (k) { lo = Math.min(lo, k[3]); hi = Math.max(hi, k[2]); vmax = Math.max(vmax, k[5]); });
@@ -595,8 +639,40 @@
       }
       ctx.stroke();
     };
-    drawMA(ma(20), 'rgba(240,185,11,.85)');
-    drawMA(ma(60), 'rgba(59,130,246,.7)');
+    drawMA(ma(5), 'rgba(240,185,11,.9)', 1.4);
+    drawMA(ma(15), 'rgba(59,130,246,.75)', 1.2);
+    drawMA(ma(30), 'rgba(168,85,247,.7)', 1.2);
+
+    // ---- KDJ 副图 ----
+    var kd = kdjCalc(data, 9, 3, 3);
+    var ky = padT + h + 8 + volH + 6;
+    ctx.fillStyle = 'rgba(255,255,255,.025)';
+    ctx.fillRect(padL, ky, w, kdjH);
+    [20, 50, 80].forEach(function (v) {
+      var yy = ky + kdjH - v / 100 * kdjH;
+      ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL + w, yy); ctx.stroke();
+    });
+    var kdjY = function (v) { return ky + kdjH - Math.max(0, Math.min(100, v)) / 100 * kdjH; };
+    var drawKLine = function (arr, color) {
+      ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.beginPath();
+      var started = false;
+      for (var i = 0; i < show.length; i++) {
+        var val = arr[s0 + i]; if (val == null) continue;
+        var x = padL + bw * i + bw / 2, yy = kdjY(val);
+        if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    };
+    drawKLine(kd.K, 'rgba(240,185,11,.95)');
+    drawKLine(kd.D, 'rgba(59,130,246,.9)');
+    drawKLine(kd.J, 'rgba(168,85,247,.9)');
+    ctx.font = '9px sans-serif'; ctx.fillStyle = '#7f8b9c';
+    ctx.fillText('KDJ(9,3,3)', padL + 2, ky + 10);
+    var lk = kd.K[kd.K.length - 1] || 0, ld = kd.D[kd.D.length - 1] || 0, lj = kd.J[kd.J.length - 1] || 0;
+    ctx.fillStyle = 'rgba(240,185,11,.95)'; ctx.fillText('K ' + lk.toFixed(1), padL + w - 118, ky + 10);
+    ctx.fillStyle = 'rgba(59,130,246,.9)';   ctx.fillText('D ' + ld.toFixed(1), padL + w - 76, ky + 10);
+    ctx.fillStyle = 'rgba(168,85,247,.9)';   ctx.fillText('J ' + lj.toFixed(1), padL + w - 34, ky + 10);
 
     // K 线
     show.forEach(function (k, i) {
@@ -686,7 +762,7 @@
       $('#tip').innerHTML = '<b>' + (label.getMonth() + 1) + '/' + label.getDate() + ' ' + pad2(label.getHours()) + ':' + pad2(label.getMinutes()) + '</b>' +
         '　开' + fmtPx(k[1]) + ' 高' + fmtPx(k[2]) + ' 低' + fmtPx(k[3]) + ' 收' + fmtPx(k[4]);
     } else {
-      $('#tip').innerHTML = '<b>' + SYMS[U.sym].name + '/USDT</b> 永续 · MA20 · MA60';
+      $('#tip').innerHTML = '<b>' + SYMS[U.sym].name + '/USDT</b> 永续 · MA5 · MA15 · MA30';
     }
   }
 
